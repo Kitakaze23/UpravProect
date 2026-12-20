@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tespi — диаграмма Ганта со связями</title>
+<style>
+  :root{
+    --bg:#f4f6f9; --card:#fff; --ink:#141a24; --muted:#6b7484; --line:#e4e8ef;
+    --row:34px; --head:52px; --label:560px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;background:var(--bg);color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    -webkit-font-smoothing:antialiased}
+  .wrap{max-width:1640px;margin:0 auto;padding:26px 20px 44px}
+  h1{font-size:21px;font-weight:650;margin:0 0 5px;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:12.5px;line-height:1.6}
+  .sub b{color:#2b3442;font-weight:600}
+  .stats{display:flex;gap:28px;flex-wrap:wrap;margin:16px 0 16px}
+  .stat{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.07em}
+  .stat span{display:block;font-size:18px;color:var(--ink);letter-spacing:0;
+    text-transform:none;font-weight:600;margin-top:3px}
+  .stat.ok span{color:#0e9f6e}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:11px;
+    box-shadow:0 1px 2px rgba(16,24,40,.05);overflow:hidden}
+  .toolbar{display:flex;align-items:center;gap:16px;padding:10px 14px;border-bottom:1px solid var(--line);
+    background:#fbfcfe;flex-wrap:wrap;font-size:12.5px;color:#3c4453}
+  .toolbar label{display:flex;align-items:center;gap:6px;cursor:pointer;user-select:none}
+  input[type=checkbox]{accent-color:#2f6feb;width:14px;height:14px;cursor:pointer}
+  select{font:inherit;font-size:12.5px;padding:4px 8px;border:1px solid #d5dbe5;border-radius:7px;
+    background:#fff;color:#2b3442;cursor:pointer}
+  .legend{display:flex;gap:13px;flex-wrap:wrap;margin-left:auto;font-size:11.5px;color:var(--muted);align-items:center}
+  .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .chart{display:flex;align-items:stretch}
+  .labels{width:var(--label);flex:0 0 var(--label);border-right:1px solid var(--line)}
+  .lhead{height:var(--head);display:flex;align-items:flex-end;gap:8px;padding:0 12px 8px;
+    border-bottom:1px solid var(--line);font-size:10.5px;color:#8b95a5;
+    text-transform:uppercase;letter-spacing:.07em;font-weight:700}
+  .lhead .c1{flex:1}
+  .lhead .c2{width:168px;text-align:right}
+  .lrow{height:var(--row);display:flex;align-items:center;gap:7px;padding:0 12px;
+    font-size:12.3px;border-bottom:1px solid #f2f4f8;position:relative}
+  .lrow:hover,.lrow.hl{background:#eef4ff}
+  .lrow.phase{font-weight:650;background:#f8fafc;font-size:12.8px;color:#1b2230}
+  .lrow.phase:hover{background:#eef4ff}
+  .lrow.mile{font-weight:650;background:#eef2f8;font-size:12.8px;color:#111827}
+  .lrow.mile .dia{color:#1f2937;font-size:13px;width:16px;text-align:center}
+  .wbs{color:#a6afbd;font-variant-numeric:tabular-nums;font-size:10.5px;flex:0 0 26px;font-weight:700}
+  .tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}
+  .own{width:168px;flex:0 0 168px;display:flex;align-items:center;justify-content:flex-end;
+    gap:6px;color:#3d4552;font-size:11.4px;overflow:hidden}
+  .own .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .dot{width:7px;height:7px;border-radius:50%;flex:0 0 7px}
+  .own.cnt{color:#9aa3b2;font-size:11px}
+  .lrow.dim{opacity:.32}
+  .lrow.crit{box-shadow:inset 3px 0 0 #b3261e}
+  .lrow.crit.phase{box-shadow:none}
+  .scroll{flex:1;overflow-x:auto;overflow-y:hidden;position:relative}
+  svg{display:block}
+  .tip{position:fixed;z-index:50;pointer-events:none;background:#121822;color:#fff;border-radius:8px;
+    padding:10px 12px;font-size:12px;line-height:1.6;max-width:330px;opacity:0;
+    transition:opacity .09s;box-shadow:0 8px 26px rgba(0,0,0,.26)}
+  .tip .k{color:#93a0b3}
+  .tip hr{border:0;border-top:1px solid #2c3644;margin:7px 0}
+  table.dep{border-collapse:collapse;width:100%;font-size:12.2px}
+  table.dep th{text-align:left;font-weight:700;color:#6b7484;font-size:10.5px;text-transform:uppercase;
+    letter-spacing:.06em;padding:10px 12px;border-bottom:1px solid var(--line);background:#fbfcfe;position:sticky;top:0}
+  table.dep td{padding:7px 12px;border-bottom:1px solid #f2f4f8;vertical-align:top}
+  table.dep tr.dim{opacity:.3}
+  td.num{color:#a6afbd;font-variant-numeric:tabular-nums;width:46px}
+  td.dt{white-space:nowrap;color:#5c6575;font-variant-numeric:tabular-nums;width:112px}
+  td.lk{color:#5c6575;font-size:11.6px}
+  td.lk .tag{color:#9aa3b2}
+  h2{font-size:13.5px;font-weight:650;margin:26px 0 10px;letter-spacing:-.01em}
+  .note{font-size:12.3px;color:var(--muted);line-height:1.65;margin-top:12px}
+  .note ul{margin:6px 0 0;padding-left:18px}
+  .note li{margin-bottom:3px}
+  .warn{color:#b45309}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 id="ttl"></h1>
+  <div class="sub" id="sub"></div>
+  <div class="stats" id="stats"></div>
+
+  <div class="card">
+    <div class="toolbar">
+      <label><input type="checkbox" id="cbLinks" checked> Связи</label>
+      <label><input type="checkbox" id="cbWd" checked> Рабочие дни</label>
+      <label><input type="checkbox" id="cbSum" checked> Этапы</label>
+      <label><input type="checkbox" id="cbCrit"> Критический путь</label>
+      <label><input type="checkbox" id="cbNo" checked> Номера связей</label>
+      <label>Исполнитель: <select id="selPerson"><option value="">все</option></select></label>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="chart">
+      <div class="labels" id="labels"></div>
+      <div class="scroll" id="scroll"><svg id="svg"></svg></div>
+    </div>
+  </div>
+
+  <h2>Связи между задачами</h2>
+  <div class="card" style="max-height:520px;overflow:auto">
+    <table class="dep" id="deptab"></table>
+  </div>
+
+</div>
+<div class="tip" id="tip"></div>
+
+<script>
+const DATA = {"project":{"name":"Tespi — стикер свежести белья","manager":"Василий Колесников","start":"2026-12-01","finish":"2028-12-31"},"tasks":[{"uid":"M0","wbs":"","level":1,"name":"Старт проекта","star":false,"start":"2026-12-01","finish":"2026-12-01","days":0,"kind":"milestone","preds":[],"owners":[],"units":[],"float":81,"critical":false},{"uid":"1","wbs":"1","level":1,"name":"Маркетинг и B2C (CustDev)","star":false,"start":"2026-12-01","finish":"2028-12-31","days":762,"kind":"phase","preds":[],"owners":[],"units":[],"n":4,"people":["Алиса Чистова"],"float":0,"critical":false},{"uid":"2","wbs":"1.1","level":2,"name":"Исследование спроса","star":false,"start":"2026-12-01","finish":"2026-12-13","days":13,"kind":"task","preds":[],"owners":["Алиса Чистова"],"units":[0.6],"float":158,"critical":false},{"uid":"3","wbs":"1.2","level":2,"name":"Лендинг","star":false,"start":"2026-12-14","finish":"2027-01-03","days":21,"kind":"task","preds":["2"],"owners":["Алиса Чистова"],"units":[0.6],"float":249,"critical":false},{"uid":"4","wbs":"1.3","level":2,"name":"Подготовка канала e-commerce","star":false,"start":"2027-05-03","finish":"2027-05-23","days":21,"kind":"task","preds":["3","25"],"owners":["Алиса Чистова"],"units":[0.6],"float":130,"critical":false},{"uid":"31","wbs":"1.4","level":2,"name":"Продажи через e-commerce","star":false,"start":"2027-11-01","finish":"2028-12-31","days":427,"kind":"task","preds":["4","G5","32"],"owners":["Алиса Чистова"],"units":[0.6],"float":0,"critical":true},{"uid":"5","wbs":"2","level":1,"name":"Продукт и исследования","star":false,"start":"2026-12-01","finish":"2027-01-03","days":34,"kind":"phase","preds":[],"owners":[],"units":[],"n":3,"people":["Елена Алюкова"],"float":158,"critical":false},{"uid":"6","wbs":"2.1","level":2,"name":"Исследование потребности","star":false,"start":"2026-12-01","finish":"2026-12-13","days":13,"kind":"task","preds":[],"owners":["Елена Алюкова"],"units":[0.6],"float":158,"critical":false},{"uid":"7","wbs":"2.2","level":2,"name":"Выбор сегмента","star":false,"start":"2026-12-14","finish":"2026-12-20","days":7,"kind":"task","preds":["6","2"],"owners":["Елена Алюкова"],"units":[0.6],"float":158,"critical":false},{"uid":"8","wbs":"2.3","level":2,"name":"Проверка цены","star":false,"start":"2026-12-21","finish":"2027-01-03","days":14,"kind":"task","preds":["7"],"owners":["Елена Алюкова"],"units":[0.6],"float":270,"critical":false},{"uid":"9","wbs":"3","level":1,"name":"Технологии и R&D","star":false,"start":"2026-12-01","finish":"2027-03-07","days":97,"kind":"phase","preds":[],"owners":[],"units":[],"n":7,"people":["Василий Колесников","Евгений Соколов"],"float":81,"critical":false},{"uid":"10","wbs":"3.1","level":2,"name":"НИР — теоретическое исследование","star":false,"start":"2026-12-01","finish":"2026-12-13","days":13,"kind":"task","preds":[],"owners":["Евгений Соколов"],"units":[0.7],"float":81,"critical":false},{"uid":"11","wbs":"3.2","level":2,"name":"НИР — патентный поиск","star":false,"start":"2026-12-01","finish":"2026-12-20","days":20,"kind":"task","preds":[],"owners":["Василий Колесников"],"units":[1.0],"float":130,"critical":false},{"uid":"12","wbs":"3.3","level":2,"name":"НИР — лабораторные исследования","star":false,"start":"2026-12-14","finish":"2027-01-10","days":28,"kind":"task","preds":["10"],"owners":["Евгений Соколов"],"units":[0.7],"float":81,"critical":false},{"uid":"13","wbs":"3.4","level":2,"name":"НИР — технология нанесения","star":false,"start":"2027-01-11","finish":"2027-01-24","days":14,"kind":"task","preds":["12"],"owners":["Евгений Соколов"],"units":[0.7],"float":81,"critical":false},{"uid":"14","wbs":"3.5","level":2,"name":"НИР — испытание вариантов","star":false,"start":"2027-01-25","finish":"2027-02-07","days":14,"kind":"task","preds":["13"],"owners":["Евгений Соколов"],"units":[0.7],"float":81,"critical":false},{"uid":"15","wbs":"3.6","level":2,"name":"ОТР — технологический регламент","star":false,"start":"2027-02-08","finish":"2027-02-21","days":14,"kind":"task","preds":["11","14"],"owners":["Евгений Соколов"],"units":[0.7],"float":81,"critical":false},{"uid":"16","wbs":"3.7","level":2,"name":"ОТР — опытная партия","star":false,"start":"2027-02-22","finish":"2027-03-07","days":14,"kind":"task","preds":["15"],"owners":["Евгений Соколов"],"units":[0.7],"float":81,"critical":false},{"uid":"G1","wbs":"В1","name":"Опытная партия готова","kind":"milestone","level":2,"start":"2027-03-07","finish":"2027-03-07","days":0,"owners":[],"people":[],"preds":[],"star":false,"critical":false,"float":81,"units":null},{"uid":"17","wbs":"4","level":1,"name":"Испытания и качество","star":false,"start":"2027-03-08","finish":"2027-06-13","days":98,"kind":"phase","preds":[],"owners":[],"units":[],"n":3,"people":["Виктория Колмаз"],"float":81,"critical":false},{"uid":"18","wbs":"4.1","level":2,"name":"Обратная связь","star":false,"start":"2027-03-08","finish":"2027-03-28","days":21,"kind":"task","preds":["16"],"owners":["Виктория Колмаз"],"units":[0.6],"float":81,"critical":false},{"uid":"19","wbs":"4.2","level":2,"name":"Проверка точности","star":false,"start":"2027-03-08","finish":"2027-03-28","days":21,"kind":"task","preds":["16"],"owners":["Виктория Колмаз"],"units":[0.6],"float":81,"critical":false},{"uid":"G2","wbs":"В2","name":"Испытания завершены","kind":"milestone","level":2,"start":"2027-03-28","finish":"2027-03-28","days":0,"owners":[],"people":[],"preds":[],"star":false,"critical":false,"float":81,"units":null},{"uid":"20","wbs":"4.3","level":2,"name":"Сертификация","star":false,"start":"2027-05-03","finish":"2027-06-13","days":42,"kind":"task","preds":["25","19"],"owners":["Виктория Колмаз"],"units":[0.6],"float":81,"critical":false},{"uid":"G4","wbs":"В4","name":"Сертификация получена","kind":"milestone","level":2,"start":"2027-06-13","finish":"2027-06-13","days":0,"owners":[],"people":[],"preds":[],"star":false,"critical":false,"float":81,"units":null},{"uid":"21","wbs":"5","level":1,"name":"Дизайн и упаковка","star":false,"start":"2026-12-21","finish":"2027-04-11","days":112,"kind":"phase","preds":[],"owners":[],"units":[],"n":2,"people":["Дарья Егоровская"],"float":81,"critical":false},{"uid":"22","wbs":"5.1","level":2,"name":"Разработка внешнего вида","star":false,"start":"2026-12-21","finish":"2027-01-10","days":21,"kind":"task","preds":["7"],"owners":["Дарья Егоровская"],"units":[0.4],"float":158,"critical":false},{"uid":"23","wbs":"5.2","level":2,"name":"Инструкции","star":false,"start":"2027-03-29","finish":"2027-04-11","days":14,"kind":"task","preds":["22","18","19"],"owners":["Дарья Егоровская"],"units":[0.4],"float":81,"critical":false},{"uid":"24","wbs":"6","level":1,"name":"Прототип и производство","star":false,"start":"2027-04-12","finish":"2028-09-30","days":538,"kind":"phase","preds":[],"owners":[],"units":[],"n":4,"people":["Артём Кулешов"],"float":0,"critical":false},{"uid":"25","wbs":"6.1","level":2,"name":"Предсерийное производство","star":false,"start":"2027-04-12","finish":"2027-05-02","days":21,"kind":"task","preds":["16","18","19","23"],"owners":["Артём Кулешов"],"units":[0.7],"float":81,"critical":false},{"uid":"G3","wbs":"В3","name":"Производство готово к серии","kind":"milestone","level":2,"start":"2027-05-02","finish":"2027-05-02","days":0,"owners":[],"people":[],"preds":[],"star":false,"critical":false,"float":109,"units":null},{"uid":"26","wbs":"6.2","level":2,"name":"Серийное производство","star":false,"start":"2027-06-14","finish":"2027-07-11","days":28,"kind":"task","preds":["25","20"],"owners":["Артём Кулешов"],"units":[0.7],"float":81,"critical":false},{"uid":"G5","wbs":"В5","level":2,"name":"Выпуск серии","star":false,"start":"2027-07-11","finish":"2027-07-11","days":0,"kind":"milestone","preds":["4","8","26","28","29","30"],"owners":[],"units":[],"float":81,"critical":false},{"uid":"32","wbs":"6.3","level":2,"name":"Оплата первой коммерческой партии","star":false,"start":"2027-10-01","finish":"2027-10-31","days":31,"kind":"task","preds":["G5"],"owners":["Артём Кулешов"],"units":[0.7],"float":0,"critical":true},{"uid":"34","wbs":"6.4","level":2,"name":"Производство коммерческих партий","star":false,"start":"2027-11-01","finish":"2028-09-30","days":335,"kind":"task","preds":["32"],"owners":["Артём Кулешов"],"units":[0.7],"float":92,"critical":false},{"uid":"27","wbs":"7","level":1,"name":"Партнёрства B2B","star":false,"start":"2027-03-08","finish":"2028-12-31","days":665,"kind":"phase","preds":[],"owners":[],"units":[],"n":4,"people":["Марина Гаврикова"],"float":0,"critical":false},{"uid":"28","wbs":"7.1","level":2,"name":"Отели","star":false,"start":"2027-03-08","finish":"2027-04-18","days":42,"kind":"task","preds":["16"],"owners":["Марина Гаврикова"],"units":[0.6],"float":165,"critical":false},{"uid":"29","wbs":"7.2","level":2,"name":"Транспорт","star":false,"start":"2027-05-03","finish":"2027-06-13","days":42,"kind":"task","preds":["25"],"owners":["Марина Гаврикова"],"units":[0.6],"float":109,"critical":false},{"uid":"30","wbs":"7.3","level":2,"name":"Производители","star":false,"start":"2027-05-03","finish":"2027-06-13","days":42,"kind":"task","preds":["25"],"owners":["Марина Гаврикова"],"units":[0.6],"float":109,"critical":false},{"uid":"33","wbs":"7.4","level":2,"name":"Продажи B2B","star":false,"start":"2027-11-01","finish":"2028-12-31","days":427,"kind":"task","preds":["28","29","30","32"],"owners":["Марина Гаврикова"],"units":[0.6],"float":0,"critical":true},{"uid":"M1","wbs":"","level":1,"name":"Завершение работ проекта","star":false,"start":"2028-12-31","finish":"2028-12-31","days":0,"kind":"milestone","preds":["31","33","34"],"owners":[],"units":[],"float":0,"critical":true}],"links":[{"from":"2","to":"3","type":"FS"},{"from":"3","to":"4","type":"FS"},{"from":"25","to":"4","type":"FS"},{"from":"6","to":"7","type":"FS"},{"from":"2","to":"7","type":"FS"},{"from":"7","to":"8","type":"FS"},{"from":"10","to":"12","type":"FS"},{"from":"12","to":"13","type":"FS"},{"from":"13","to":"14","type":"FS"},{"from":"11","to":"15","type":"FS"},{"from":"14","to":"15","type":"FS"},{"from":"15","to":"16","type":"FS"},{"from":"16","to":"18","type":"FS"},{"from":"16","to":"19","type":"FS"},{"from":"25","to":"20","type":"FS"},{"from":"19","to":"20","type":"FS"},{"from":"7","to":"22","type":"FS"},{"from":"22","to":"23","type":"FS"},{"from":"18","to":"23","type":"FS"},{"from":"19","to":"23","type":"FS"},{"from":"16","to":"25","type":"FS"},{"from":"18","to":"25","type":"FS"},{"from":"19","to":"25","type":"FS"},{"from":"23","to":"25","type":"FS"},{"from":"25","to":"26","type":"FS"},{"from":"20","to":"26","type":"FS"},{"from":"16","to":"28","type":"FS"},{"from":"25","to":"29","type":"FS"},{"from":"25","to":"30","type":"FS"},{"from":"4","to":"G5","type":"FF"},{"from":"8","to":"G5","type":"FF"},{"from":"26","to":"G5","type":"FF"},{"from":"28","to":"G5","type":"FF"},{"from":"29","to":"G5","type":"FF"},{"from":"30","to":"G5","type":"FF"},{"from":"M0","to":"2","type":"SS"},{"from":"M0","to":"6","type":"SS"},{"from":"M0","to":"10","type":"SS"},{"from":"M0","to":"11","type":"SS"},{"from":"16","to":"G1","type":"FF"},{"from":"G1","to":"18","type":"FS"},{"from":"G1","to":"19","type":"FS"},{"from":"18","to":"G2","type":"FF"},{"from":"19","to":"G2","type":"FF"},{"from":"G2","to":"23","type":"FS"},{"from":"25","to":"G3","type":"FF"},{"from":"G3","to":"29","type":"FS"},{"from":"G3","to":"30","type":"FS"},{"from":"20","to":"G4","type":"FF"},{"from":"G4","to":"26","type":"FS"},{"from":"G5","to":"31","type":"FS"},{"from":"4","to":"31","type":"FS"},{"from":"31","to":"M1","type":"FF"},{"from":"G5","to":"32","type":"FS"},{"from":"28","to":"33","type":"FS"},{"from":"29","to":"33","type":"FS"},{"from":"30","to":"33","type":"FS"},{"from":"32","to":"33","type":"FS"},{"from":"32","to":"31","type":"FS"},{"from":"33","to":"M1","type":"FF"},{"from":"32","to":"34","type":"FS"},{"from":"34","to":"M1","type":"FF"}],"people":{"Василий Колесников":1.0,"Евгений Соколов":0.7,"Артём Кулешов":0.7,"Виктория Колмаз":0.6,"Елена Алюкова":0.6,"Дарья Егоровская":0.4,"Алиса Чистова":0.6,"Марина Гаврикова":0.6}};
+const T = DATA.tasks;
+const byId = {}; T.forEach(t => byId[t.uid] = t);
+const idx = {}; T.forEach((t, i) => idx[t.uid] = i);
+
+const PAL = ['#2f6feb','#7a4ddb','#0e9f6e','#d97706','#e0518f','#0891b2','#5b6b7f'];
+const PCOL = ['#2f6feb','#0e9f6e','#d97706','#7a4ddb','#e0518f','#0891b2','#b45309','#5b6b7f'];
+const LINKS = DATA.links.slice().sort((x, y) =>
+  idx[x.from] - idx[y.from] || idx[x.to] - idx[y.to]);
+LINKS.forEach((l, i) => { l.no = i + 1; });
+const phases = T.filter(t => t.kind === 'phase');
+const color = {}; let curPhase = null;
+T.forEach(t => {
+  if (t.kind === 'phase') { curPhase = t.uid; color[t.uid] = PAL[phases.indexOf(t) % PAL.length]; }
+  else if (t.kind === 'task') color[t.uid] = color[curPhase];
+});
+const people = [...new Set(T.flatMap(t => t.owners))].sort((a, b) => a.localeCompare(b, 'ru'));
+const pcol = {}; people.forEach((n, i) => pcol[n] = PCOL[i % PCOL.length]);
+
+const D = s => new Date(s + 'T00:00:00Z');
+const fmt = d => d.toLocaleDateString('ru-RU', {day:'2-digit', month:'short', year:'numeric', timeZone:'UTC'}).replace('.', '');
+const d0 = D(DATA.project.start), d1 = D(DATA.project.finish);
+const DAYS = Math.round((d1 - d0) / 864e5) + 1;
+const PPD = 3.2, ROW = 34, HEAD = 52, AX = 10;
+const STATUS = '2026-12-14';   // статусная дата: прогресс считается по плановым срокам
+const X = iso => AX + Math.round((D(iso) - d0) / 864e5) * PPD;
+const W = AX + DAYS * PPD + 12;
+const NS = 'http://www.w3.org/2000/svg';
+const el = (n, a = {}) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); return e; };
+
+/* ---------- левая колонка ---------- */
+const labels = document.getElementById('labels');
+labels.innerHTML =
+  '<div class="lhead"><span class="c1">ИСР (WBS) / задача</span><span class="c2">ответственный</span></div>' +
+  T.map((t, i) => {
+    const isPh = t.kind === 'phase', isM = t.kind === 'milestone';
+    let own = '';
+    if (t.kind === 'task' && t.owners.length) {
+      const o = t.owners[0];
+      own = `<span class="dot" style="background:${pcol[o]}"></span><span class="nm">${o}</span>`;
+    } else if (isPh) {
+      own = `<span class="cnt">${t.n} задач</span>`;
+    }
+    return `<div class="lrow ${isPh ? 'phase' : isM ? 'mile' : ''}${t.critical ? ' crit' : ''}" data-uid="${t.uid}" data-i="${i}"
+      data-person="${t.owners[0] || ''}">
+      ${t.wbs ? `<span class="wbs">${t.wbs}</span>` : '<span class="dia">◆</span>'}
+      <span class="tname" title="${t.name}">${t.name}</span>
+      <span class="own">${own}</span></div>`;
+  }).join('');
+
+/* ---------- svg ---------- */
+const svg = document.getElementById('svg');
+const totalH = HEAD + T.length * ROW + 24;
+svg.setAttribute('width', W); svg.setAttribute('height', totalH);
+svg.setAttribute('viewBox', `0 0 ${W} ${totalH}`);
+
+const MON = ['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+const months = [];
+for (let y = 2026, m = 10; ; m++) {
+  if (m > 11) { m = 0; y++; }
+  const first = new Date(Date.UTC(y, m, 1)), next = new Date(Date.UTC(y, m + 1, 1));
+  const s = first < d0 ? d0 : first, e = next > d1 ? new Date(d1.getTime() + 864e5) : next;
+  if (s >= d1) break;
+  months.push({s, e, label: MON[m], year: y});
+}
+let prevYear = null;
+months.forEach((m, i) => {
+  const x1 = AX + (m.s - d0) / 864e5 * PPD, x2 = AX + (m.e - d0) / 864e5 * PPD;
+  if (i % 2 === 0) svg.appendChild(el('rect', {x:x1, y:HEAD, width:x2 - x1,
+    height:T.length * ROW, fill:'#f8fafc'}));
+  svg.appendChild(el('line', {x1, y1:HEAD, x2:x1, y2:HEAD + T.length * ROW,
+    stroke:'#e0e5ee', 'stroke-width':1}));
+  // подпись только если месяц виден целиком (или почти): иначе она ляжет на соседнюю
+  if (x2 - x1 >= 62 || i === months.length - 1) {
+    const t1 = el('text', {x:x1 + 7, y:HEAD - 26, fill:'#6b7484', 'font-size':10.2,
+      'font-weight':700, 'letter-spacing':'.06em', 'font-family':'inherit'});
+    t1.textContent = m.label.toUpperCase(); svg.appendChild(t1);
+    if (m.year !== prevYear) {          // год — только когда он меняется
+      const t2 = el('text', {x:x1 + 7, y:HEAD - 13, fill:'#a6afbd', 'font-size':9.6,
+        'font-family':'inherit'});
+      t2.textContent = m.year; svg.appendChild(t2);
+      prevYear = m.year;
+    }
+  }
+});
+
+/* фон строк */
+const rowBg = el('g'); svg.appendChild(rowBg);
+T.forEach((t, i) => {
+  const y = HEAD + i * ROW;
+  if (t.kind === 'phase') rowBg.appendChild(el('rect', {x:0, y, width:W, height:ROW, fill:'#f3f6fa'}));
+  if (t.kind === 'milestone') rowBg.appendChild(el('rect', {x:0, y, width:W, height:ROW, fill:'#eaf0f8'}));
+});
+
+/* недельная сетка */
+const wd = el('g', {id:'wd-grid'});
+d0 && svg.appendChild(wd);
+for (let i = 0; i < DAYS; i += 7) {
+  const x = AX + i * PPD;
+  wd.appendChild(el('line', {x1:x, y1:HEAD, x2:x, y2:HEAD + T.length * ROW,
+    stroke:'#eef2f7', 'stroke-dasharray':'2 3'}));
+}
+
+/* ---------- связи ---------- */
+const linkLayer = el('g', {id:'links'});
+svg.appendChild(linkLayer);
+function drawLinks() {
+  linkLayer.innerHTML = '';
+  if (!document.getElementById('cbLinks').checked) return;
+  LINKS.forEach(l => {
+    const a = byId[l.from], b = byId[l.to];
+    const ya = HEAD + idx[a.uid] * ROW + ROW / 2;
+    const yb = HEAD + idx[b.uid] * ROW + ROW / 2;
+    const tp = l.type || 'FS';
+    const summary = (l.from === 'M0' || l.to === 'M1');
+    // ромб вехи стоит в центре своего дня: вход и выход — у его вершины
+    const MX = 10.8;
+    const xa = tp === 'SS'
+      ? X(a.start) + (a.kind === 'milestone' ? MX : 0)
+      : X(a.finish) + (a.kind === 'task' && tp === 'FS' ? PPD : MX);
+    let xb = tp === 'FF' ? X(b.finish) : X(b.start);
+    if (b.kind === 'milestone') xb += MX;
+    xb = Math.max(xb, xa);
+    let bend;
+    if (b.kind === 'milestone') bend = xb - 9;
+    else if (xb - xa <= 9) bend = xa;
+    else if (xb - xa < 70) bend = xa + (xb - xa) * .5;
+    else bend = xb - 34;
+    bend = Math.max(bend, xa);
+    const col = summary ? '#aab4c4' : '#5f6d82';
+    const p = el('path', {d:`M${xa},${ya} H${bend} V${yb} H${xb}`, fill:'none',
+      stroke:col, 'stroke-width':summary ? 1.0 : 1.35, opacity:.92,
+      'stroke-dasharray':summary ? '3.2 3.2' : 'none'});
+    p.dataset.from = a.uid; p.dataset.to = b.uid; p.dataset.sum = summary ? '1' : '';
+    linkLayer.appendChild(p);
+    if (!summary) {
+      const vert = Math.abs(bend - xb) < 0.5;
+      if (vert && b.kind === 'milestone') { /* ромб сам показывает приход */ }
+      else {
+      const tri = el('path', {d: vert
+        ? `M${xb - 3.6},${yb - 5} L${xb},${yb + 2.5} L${xb + 3.6},${yb - 5} Z`
+        : `M${xb - 5},${yb - 3.6} L${xb + 2.5},${yb} L${xb - 5},${yb + 3.6} Z`,
+        fill:'#5f6d82', opacity:.95});
+      tri.dataset.from = a.uid; tri.dataset.to = b.uid; tri.classList.add('head');
+      linkLayer.appendChild(tri);
+      }
+    }
+    if (document.getElementById('cbNo').checked) {
+      const vert = Math.abs(yb - ya) >= ROW;
+      const tx = vert ? bend + 9 : xb - 9;
+      const ty = vert ? (ya + yb) / 2 + 3.4 : yb - 8;
+      const tn = el('text', {x:tx, y:ty, 'font-size':8.6, 'font-weight':700,
+        'font-family':'inherit', 'text-anchor':'middle',
+        fill: summary ? '#95a0b0' : '#2f3946', stroke:'#fff', 'stroke-width':3,
+        'paint-order':'stroke', 'pointer-events':'none'});
+      tn.textContent = l.no;
+      tn.dataset.from = a.uid; tn.dataset.to = b.uid; tn.classList.add('lno');
+      linkLayer.appendChild(tn);
+    }
+  });
+  const my = HEAD + idx['M1'] * ROW + ROW / 2;
+  const mh = el('path', {d:`M${X(byId['M1'].finish) - 9 - 5},${my - 3.6} L${X(byId['M1'].finish) - 9 + 2.5},${my} L${X(byId['M1'].finish) - 9 - 5},${my + 3.6} Z`, fill:'#aab4c4'});
+  mh.classList.add('head');
+  linkLayer.appendChild(mh);
+}
+
+/* ---------- статусная дата ---------- */
+const stLayer = el('g'); svg.appendChild(stLayer);
+{
+  const sx = X(STATUS) + PPD / 2;
+  stLayer.appendChild(el('line', {x1:sx, y1:HEAD - 6, x2:sx, y2:totalH - 10,
+    stroke:'#c2410c', 'stroke-width':1.4, 'stroke-dasharray':'5 3', opacity:.9}));
+  const lab = el('text', {x:sx + 5, y:totalH - 7, fill:'#c2410c', 'font-size':10,
+    'font-weight':700, 'font-family':'inherit'});
+  lab.textContent = 'статус 14.12.2026';
+  stLayer.appendChild(lab);
+}
+
+/* ---------- полосы ---------- */
+const barLayer = el('g'); svg.appendChild(barLayer);
+const bars = {};
+T.forEach((t, i) => {
+  const y = HEAD + i * ROW, cy = y + ROW / 2;
+  if (t.kind === 'milestone') {
+    const cx = X(t.start) + PPD / 2;
+    const d = `M${cx},${cy - 8} L${cx + 8},${cy} L${cx},${cy + 8} L${cx - 8},${cy} Z`;
+    const g = el('g'); g.style.cursor = 'pointer';
+    g.appendChild(el('path', {d, fill:'#1f2937', stroke:'#fff', 'stroke-width':1.6}));
+    barLayer.appendChild(g); bars[t.uid] = g; return;
+  }
+  const x1 = X(t.start), x2 = X(t.finish) + PPD - 1;
+  const w = Math.max(x2 - x1, 3);
+  if (t.kind === 'phase') {
+    const g = el('g'); g.style.cursor = 'pointer';
+    g.appendChild(el('rect', {x:x1, y:cy - 3, width:w, height:6, fill:'#38414f', rx:1}));
+    g.appendChild(el('path', {d:`M${x1},${cy + 6} l5,-6 l-5,-6 z`, fill:'#38414f'}));
+    g.appendChild(el('path', {d:`M${x1 + w},${cy + 6} l-5,-6 l5,-6 z`, fill:'#38414f'}));
+    barLayer.appendChild(g); bars[t.uid] = g; return;
+  }
+  const g = el('g'); g.style.cursor = 'pointer';
+  g.appendChild(el('rect', {x:x1, y:cy - 8.5, width:w, height:17, rx:4,
+    fill:color[t.uid], opacity:.95}));
+
+  const cutX = Math.min(Math.max(X(STATUS), x1), x2);
+  if (cutX > x1) g.appendChild(el('rect', {x:x1, y:cy - 8.5, width:cutX - x1, height:17, rx:4,
+    fill:'#0b1220', opacity:.28}));
+  if (t.critical) g.appendChild(el('rect', {x:x1, y:cy - 8.5, width:w, height:17, rx:4,
+    fill:'none', stroke:'#b3261e', 'stroke-width':2}));
+  if (w > 46) {
+    const tx = el('text', {x:x1 + 6, y:cy + 4, fill:'#fff', 'font-size':10, 'font-weight':700,
+      'font-family':'inherit', 'pointer-events':'none'});
+    tx.textContent = t.days + ' дн'; g.appendChild(tx);
+  } else {
+    const tx = el('text', {x:x2 + 5, y:cy + 4, fill:'#6b7484', 'font-size':9.6, 'font-weight':700,
+      'font-family':'inherit', 'pointer-events':'none'});
+    tx.textContent = t.days + ' дн'; g.appendChild(tx);
+  }
+  barLayer.appendChild(g); bars[t.uid] = g;
+});
+drawLinks();
+
+/* ---------- подсказки и подсветка ---------- */
+const tip = document.getElementById('tip');
+const predsOf = uid => DATA.links.filter(l => l.to === uid).map(l => byId[l.from]);
+const succsOf = uid => DATA.links.filter(l => l.from === uid).map(l => byId[l.to]);
+const predL = uid => DATA.links.filter(l => l.to === uid);
+const succL = uid => DATA.links.filter(l => l.from === uid);
+const tag = (tp, no) => ` <span class="k">№${no} ${tp}</span>`;
+const S_ = D(STATUS);
+function state(t) {
+  if (t.kind !== 'task') return '';
+  const s = D(t.start), f = D(t.finish);
+  if (f < S_) return '<span style="color:#0e9f6e">срок истёк</span>';
+  if (s <= S_ && f >= S_) return '<span style="color:#c2410c">идёт</span>';
+  return '<span style="color:#a6afbd">впереди</span>';
+}
+const hasCrit = T.some(t => t.critical);
+
+function tipHTML(t) {
+  const rows = [
+    `<b>${t.name}</b>`,
+    `<span class="k">${t.kind === 'milestone' ? 'веха' : t.wbs + ' · ' + t.days + ' дн.'}</span>`,
+    `<span class="k">${fmt(D(t.start))} → ${fmt(D(t.finish))}</span>`,
+    t.owners.length ? `<span class="k">Ответственный:</span> ${t.owners[0]}` : ''
+  ];
+  if (t.kind === 'phase') rows[1] = `<span class="k">этап · ${t.n} задач</span>`;
+  if (t.kind === 'task') rows.push(`<span class="k">Запас:</span> ${t.float} дн${
+    t.critical ? ' <span style="color:#f98a7a">критическая</span>' : ''}`);
+  if (t.kind === 'task') rows.push(`<span class="k">План на 14.12.2026:</span> ${state(t).replace(/<[^>]+>/g, '')}`);
+  const fmtL = arr => arr.length
+    ? arr.map(l => `${byId[l.from].wbs || '◆'} ${byId[l.from].name}${tag(l.type, l.no)}`).join('<br>')
+    : '<span class="k">— нет —</span>';
+  const fmtS = arr => arr.length
+    ? arr.map(l => `${byId[l.to].wbs || '◆'} ${byId[l.to].name}${tag(l.type, l.no)}`).join('<br>')
+    : '<span class="k">— нет —</span>';
+  return rows.filter(Boolean).join('<br>') +
+    `<hr><span class="k">После:</span><br>${fmtL(predL(t.uid))}` +
+    `<hr><span class="k">Перед:</span><br>${fmtS(succL(t.uid))}`;
+}
+function moveTip(ev) {
+  const pad = 14, r = tip.getBoundingClientRect();
+  let x = ev.clientX + pad, y = ev.clientY + pad;
+  if (x + r.width > innerWidth - 8) x = ev.clientX - r.width - pad;
+  if (y + r.height > innerHeight - 8) y = ev.clientY - r.height - pad;
+  tip.style.left = x + 'px'; tip.style.top = y + 'px';
+}
+function showTip(ev, t) { tip.innerHTML = tipHTML(t); tip.style.opacity = 1; moveTip(ev); }
+function hideTip() { tip.style.opacity = 0; }
+
+function highlight(uid) {
+  const rel = new Set(uid ? [uid] : []);
+  if (uid) { predsOf(uid).forEach(x => rel.add(x.uid)); succsOf(uid).forEach(x => rel.add(x.uid)); }
+  document.querySelectorAll('.lrow').forEach(r => {
+    const on = rel.has(r.dataset.uid);
+    r.classList.toggle('hl', on && uid);
+    r.classList.toggle('dim', !!uid && !on);
+  });
+  linkLayer.querySelectorAll('text.lno').forEach(tx => {
+    const on = uid && (tx.dataset.from === uid || tx.dataset.to === uid);
+    tx.setAttribute('opacity', on ? 1 : (uid ? .15 : .85));
+  });
+  linkLayer.querySelectorAll('path').forEach(p => {
+    const on = uid && (p.dataset.from === uid || p.dataset.to === uid);
+    p.setAttribute('stroke', on ? '#2f3946' : '#5f6d82');
+    p.setAttribute('fill', p.classList.contains('head') ? (on ? '#2f3946' : '#5f6d82') : 'none');
+    p.setAttribute('stroke-width', on ? 2 : 1.35);
+    p.setAttribute('opacity', on ? 1 : (uid ? .18 : .9));
+  });
+  Object.entries(bars).forEach(([k, g]) => {
+    g.setAttribute('opacity', !uid ? 1 : (rel.has(k) ? 1 : .32));
+  });
+}
+
+T.forEach(t => {
+  const g = bars[t.uid];
+  if (!g) return;
+  g.addEventListener('mouseenter', e => { highlight(t.uid); showTip(e, t); });
+  g.addEventListener('mousemove', moveTip);
+  g.addEventListener('mouseleave', () => { highlight(null); hideTip(); });
+});
+document.querySelectorAll('.lrow').forEach(r => {
+  const t = byId[r.dataset.uid];
+  r.addEventListener('mouseenter', e => { highlight(t.uid); showTip(e, t); });
+  r.addEventListener('mousemove', moveTip);
+  r.addEventListener('mouseleave', () => { highlight(null); hideTip(); });
+});
+
+/* ---------- шапка ---------- */
+document.getElementById('ttl').textContent = DATA.project.name;
+document.getElementById('sub').innerHTML =
+  `Цифра у линии связи — её номер (1–39), расшифровка в списке ниже и в колонке «№» таблицы · менеджер: <b>${DATA.project.manager}</b><br>
+   ${fmt(d0)} — ${fmt(d1)} · календарь 7 дней в неделю · длительность в рабочих днях (8 ч)`;
+const nTask = T.filter(t => t.kind === 'task').length;
+const nMil = T.filter(t => t.kind === 'milestone').length;
+const orphans = T.filter(t => t.kind !== 'phase' &&
+  !DATA.links.some(l => l.to === t.uid || l.from === t.uid)).length;
+document.getElementById('stats').innerHTML = [
+  ['Задач', nTask], ['Этапов', phases.length], ['Вех', nMil], ['Связей', DATA.links.length],
+  ['Строк без связей', orphans, orphans === 0 ? 'ok' : ''],
+  ['Критических задач', T.filter(t => t.critical).length],
+  ['Период', (Math.round((d1 - d0) / 864e5) + 1) + ' дн.']
+].map(([k, v, c]) => `<div class="stat ${c || ''}">${k}<span>${v}</span></div>`).join('');
+
+document.getElementById('legend').innerHTML =
+  phases.map(p => `<span><i style="background:${color[p.uid]}"></i>${p.name}</span>`).join('') +
+  `<span><i style="background:#fff;border:2px solid #b3261e"></i>критический путь — красная обводка</span>` +
+  `<span><b style="color:#1f2937">◆</b> веха</span>` +
+  `<span style="color:#aab4c4">╌ сводная связь к вехе</span>` +
+  `<span><i style="background:#c2410c"></i>статус 14.12.2026, тёмная часть полосы — срок истёк</span>`;
+
+/* ---------- фильтр по исполнителю ---------- */
+const sel = document.getElementById('selPerson');
+people.forEach(p => {
+  const o = document.createElement('option');
+  o.value = p; o.textContent = p + (DATA.people[p] && DATA.people[p] < 1 ? ` (${Math.round(DATA.people[p] * 100)}%)` : '');
+  sel.appendChild(o);
+});
+sel.addEventListener('change', () => {
+  const v = sel.value;
+  document.querySelectorAll('.lrow').forEach(r => {
+    r.classList.toggle('dim', !!v && r.dataset.person !== v);
+    r.classList.remove('hl');
+  });
+  Object.entries(bars).forEach(([k, g]) => {
+    const t = byId[k];
+    g.setAttribute('opacity', !v ? 1 : (t.owners[0] === v ? 1 : .2));
+  });
+  linkLayer.querySelectorAll('path').forEach(p => {
+    const on = !v || byId[p.dataset.from].owners[0] === v || byId[p.dataset.to].owners[0] === v;
+    p.setAttribute('opacity', on ? .9 : .12);
+  });
+  document.querySelectorAll('#deptab tbody tr').forEach(r => {
+    r.classList.toggle('dim', !!v && r.dataset.person !== v);
+  });
+});
+
+/* ---------- таблица связей ---------- */
+let html = `<thead><tr><th>№</th><th>WBS</th><th>Задача</th><th>Ответственный</th>
+  <th>Начало</th><th>Финиш</th><th>Дн.</th><th>Статус</th><th>Запас</th><th>После (вход)</th><th>Перед (выход)</th></tr></thead><tbody>`;
+T.forEach(t => {
+  if (t.kind === 'phase') return;
+  const name = (t.kind === 'milestone' ? '◆ ' : t.wbs + ' ') + t.name;
+  const pr = predL(t.uid).map(l => `${l.no}· ${byId[l.from].wbs || '◆'} ${l.type}`).join('<br>') || '<span style="color:#c2c8d2">—</span>';
+  const sc = succL(t.uid).map(l => `${l.no}· ${byId[l.to].wbs || '◆'} ${l.type}`).join('<br>') || '<span style="color:#c2c8d2">—</span>';
+  const fl = (t.float === undefined || t.float === null) ? '' : (t.float === 0
+    ? '<b style="color:#b3261e">0</b>' : t.float);
+  const lno = LINKS.filter(l => l.from === t.uid || l.to === t.uid).map(l => l.no).join(', ');
+  html += `<tr data-uid="${t.uid}" data-person="${t.owners[0] || ''}"><td class="num">${lno}</td><td class="num">${t.wbs || '◆'}</td>
+    <td>${name}</td>
+    <td>${t.owners[0] || '<span style="color:#c2c8d2">—</span>'}</td>
+    <td class="dt">${fmt(D(t.start))}</td><td class="dt">${fmt(D(t.finish))}</td>
+    <td class="num">${t.kind === 'milestone' ? 0 : t.days}</td>
+    <td class="num" style="width:72px">${state(t)}</td>
+    <td class="num">${fl}</td>
+    <td class="lk">${pr}</td><td class="lk">${sc}</td></tr>`;
+});
+document.getElementById('deptab').innerHTML = html + '</tbody>';
+
+/* ---------- переключатели ---------- */
+document.getElementById('cbLinks').addEventListener('change', drawLinks);
+document.getElementById('cbNo').addEventListener('change', drawLinks);
+document.getElementById('cbWd').addEventListener('change', e => {
+  wd.style.display = e.target.checked ? '' : 'none';
+});
+document.getElementById('cbCrit').addEventListener('change', e => {
+  const on = e.target.checked;
+  document.querySelectorAll('.lrow').forEach(r => {
+    const t = byId[r.dataset.uid];
+    const keep = !on || t.critical || t.kind === 'phase' || t.kind === 'milestone';
+    r.classList.toggle('dim', !keep);
+  });
+  Object.entries(bars).forEach(([k, g]) => {
+    const t = byId[k];
+    g.setAttribute('opacity', !on ? 1 : (t.critical ? 1 : .22));
+  });
+  linkLayer.querySelectorAll('path').forEach(p => {
+    const keep = !on || (byId[p.dataset.from].critical && byId[p.dataset.to].critical);
+    p.setAttribute('opacity', keep ? .95 : .1);
+  });
+  document.querySelectorAll('#deptab tbody tr').forEach(r => {
+    const t = byId[r.dataset.uid];
+    r.classList.toggle('dim', !!on && t && !t.critical);
+  });
+});
+document.getElementById('cbSum').addEventListener('change', e => {
+  T.forEach(t => { if (t.kind === 'phase' && bars[t.uid]) bars[t.uid].style.display = e.target.checked ? '' : 'none'; });
+});
+
+</script>
+</body>
+</html>
